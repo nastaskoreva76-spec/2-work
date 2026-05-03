@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tablecloth Pull</title>
+
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #000;
+  touch-action: none;
+}
+canvas { display: block; }
+</style>
+</head>
+
+<body>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let w, h;
+
+function resize() {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+// --- IMAGES ---
+const img1 = new Image();
+const img2 = new Image();
+const img3 = new Image();
+
+img1.src = "img1.jpg";
+img2.src = "img2.jpg";
+img3.src = "img3.jpg";
+
+// --- STATE ---
+let dragging = false;
+let startX = 0, startY = 0;
+let currentX = 0, currentY = 0;
+
+let progress = 0;
+let targetProgress = 0;
+
+let finishEffect = 0; // эффект в конце
+
+const SPEED = 0.03;
+
+// --- ZONE ---
+function inZone(x, y) {
+  return x > w * 0.55 && y > h * 0.55;
+}
+
+// --- EVENTS ---
+function getPos(e) {
+  if (e.touches) return {
+    x: e.touches[0].clientX,
+    y: e.touches[0].clientY
+  };
+  return {
+    x: e.clientX,
+    y: e.clientY
+  };
+}
+
+canvas.addEventListener("mousedown", start);
+canvas.addEventListener("touchstart", start, { passive: false });
+
+function start(e) {
+  const p = getPos(e);
+  if (!inZone(p.x, p.y)) return;
+
+  e.preventDefault();
+  dragging = true;
+  startX = p.x;
+  startY = p.y;
+}
+
+window.addEventListener("mousemove", move);
+window.addEventListener("touchmove", move, { passive: false });
+
+function move(e) {
+  if (!dragging) return;
+
+  e.preventDefault();
+
+  const p = getPos(e);
+
+  currentX = p.x - startX;
+  currentY = p.y - startY;
+}
+
+window.addEventListener("mouseup", end);
+window.addEventListener("touchend", end);
+
+function end() {
+  dragging = false;
+
+  if (progress > 0.3) {
+    targetProgress = 1.2;
+  } else {
+    targetProgress = 0;
+  }
+}
+
+// --- DRAW ---
+function draw() {
+  ctx.clearRect(0, 0, w, h);
+
+  const dist = Math.hypot(currentX, currentY);
+
+  if (dragging) {
+    targetProgress = Math.min(dist / 500, 1);
+  }
+
+  // движение
+  if (!dragging) {
+    if (progress < targetProgress) {
+      progress += SPEED;
+      if (progress > targetProgress) progress = targetProgress;
+    } else if (progress > targetProgress) {
+      progress -= SPEED;
+      if (progress < targetProgress) progress = targetProgress;
+    }
+  } else {
+    progress += (targetProgress - progress) * 0.2;
+  }
+
+  // финальный эффект
+  if (progress >= 1.1) {
+    finishEffect += 0.05;
+  } else {
+    finishEffect *= 0.9;
+  }
+
+  // --- СТОЛ ---
+  if (img3.complete) {
+    ctx.save();
+
+    // лёгкое усиление яркости
+    ctx.globalAlpha = 1 + finishEffect * 0.2;
+    ctx.drawImage(img3, 0, 0, w, h);
+
+    ctx.restore();
+  }
+
+  // --- СКАТЕРТЬ ---
+  if (progress < 1.1) {
+    ctx.save();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, h * (1 - progress * 1.2));
+    ctx.lineTo(w * (1 - progress * 1.2), h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.clip();
+
+    // fade-out в конце
+    let fade = 1 - Math.max(0, (progress - 0.8) * 2);
+
+    if (img1.complete) {
+      ctx.globalAlpha = fade;
+      ctx.drawImage(img1, 0, 0, w, h);
+    }
+
+    if (img2.complete) {
+      ctx.globalAlpha = fade * Math.min(progress, 1);
+      ctx.drawImage(img2, 0, 0, w, h);
+    }
+
+    ctx.restore();
+  }
+
+  // --- FLASH ЭФФЕКТ ---
+  if (finishEffect > 0.01) {
+    ctx.fillStyle = "rgba(255,255,255," + (finishEffect * 0.2) + ")";
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
